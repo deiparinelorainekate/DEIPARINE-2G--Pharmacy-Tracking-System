@@ -21,6 +21,7 @@ public class UserDao {
             return pstmt.executeUpdate() > 0;
 
         } catch (SQLException e) {
+            System.err.println("[DB ERROR] Registration failed: " + e.getMessage());
             return false;
         }
     }
@@ -45,26 +46,50 @@ public class UserDao {
                 }
             }
         } catch (SQLException e) {
-            System.err.println("[DB ERROR] Authentication error: " + e.getMessage());
+            System.err.println("[DB ERROR] Authentication failed: " + e.getMessage());
         }
         return null;
     }
 
-    public List<User> getPendingUsers() {
-        List<User> pendingUsers = new ArrayList<>();
-        String sql = "SELECT id, username, password, roles, status FROM users WHERE status = 'PENDING'";
+    public List<User> getAllUsers() {
+        List<User> users = new ArrayList<>();
+        String sql = "SELECT id, username, password, roles, status FROM users ORDER BY id ASC";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql);
              ResultSet rs = pstmt.executeQuery()) {
 
             while (rs.next()) {
-                pendingUsers.add(new User(
+                users.add(new User(
                         rs.getInt("id"),
                         rs.getString("username"),
                         rs.getString("password"),
                         rs.getString("roles"),
                         rs.getString("status")
                 ));
+            }
+        } catch (SQLException e) {
+            System.err.println("[DB ERROR] Failed to fetch all users: " + e.getMessage());
+        }
+        return users;
+    }
+
+    public List<User> getPendingUsers() {
+        List<User> pendingUsers = new ArrayList<>();
+        String sql = "SELECT id, username, password, roles, status FROM users WHERE status = ? ORDER BY id ASC";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setString(1, "PENDING");
+            try (ResultSet rs = pstmt.executeQuery()) {
+                while (rs.next()) {
+                    pendingUsers.add(new User(
+                            rs.getInt("id"),
+                            rs.getString("username"),
+                            rs.getString("password"),
+                            rs.getString("roles"),
+                            rs.getString("status")
+                    ));
+                }
             }
         } catch (SQLException e) {
             System.err.println("[DB ERROR] Failed to fetch pending users: " + e.getMessage());
