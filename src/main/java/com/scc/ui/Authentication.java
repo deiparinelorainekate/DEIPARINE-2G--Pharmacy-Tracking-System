@@ -1,5 +1,6 @@
 package com.scc.ui;
 
+import com.scc.dao.ActivityLogDao;
 import com.scc.dao.UserDao;
 import com.scc.model.User;
 import java.util.Scanner;
@@ -7,6 +8,7 @@ import java.util.Scanner;
 public class Authentication {
     private final UserDao userDao;
     private final Scanner scanner;
+    private final ActivityLogDao activityLogDao = new ActivityLogDao();
 
     public Authentication(UserDao userDao, Scanner scanner) {
         this.userDao = userDao;
@@ -92,6 +94,12 @@ public class Authentication {
             System.out.println("Access denied: Your account is currently PENDING administrator approval.");
             return;
         }
+
+        activityLogDao.logAction(
+                user.id(),
+                "USER_LOGIN",
+                "User " + user.username() + " (ID: " + user.id() + ") logged in."
+        );
 
         routeByRole(user);
     }

@@ -25,6 +25,7 @@ public class DatabaseInitializer {
                     category TEXT NOT NULL,
                     quantity INTEGER NOT NULL,
                     expiration_date TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'AVAILABLE',
                     added_by INTEGER,
                     FOREIGN KEY (added_by) REFERENCES users(id) ON DELETE SET NULL
                 );
@@ -43,16 +44,28 @@ public class DatabaseInitializer {
                 );
                 """;
 
+        String createActivityLogsTable = """
+                CREATE TABLE IF NOT EXISTS activity_logs (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    user_id INTEGER NOT NULL,
+                    action_type TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                );
+                """;
+
         try (Connection conn = DatabaseConnection.getConnection();
              Statement stmt = conn.createStatement()) {
 
             stmt.execute(createUsersTable);
             stmt.execute(createMedicinesTable);
             stmt.execute(createDistributionsTable);
+            stmt.execute(createActivityLogsTable);
             System.out.println("[DB] Database initialized successfully (Foreign Keys ON).");
 
         } catch (SQLException e) {
             System.err.println("[DB ERROR] Failed to initialize database: " + e.getMessage());
         }
     }
-}   
+}

@@ -10,7 +10,7 @@ public class Main {
         // 1. Initialize Database
         DatabaseInitializer.initialize();
 
-        // 2. Instantiate DAOs & Utilities (Single Shared Instances)
+        // 2. Instantiate DAOs & Utilities
         UserDao userDao = new UserDao();
         Scanner scanner = new Scanner(System.in);
 

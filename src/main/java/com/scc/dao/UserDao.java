@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class UserDao {
+    private final ActivityLogDao activityLogDao = new ActivityLogDao();
 
     public boolean registerUser(String username, String password, String role) {
         String sql = "INSERT INTO users (username, password, roles, status) VALUES (?, ?, ?, 'PENDING')";
@@ -97,33 +98,45 @@ public class UserDao {
         return pendingUsers;
     }
 
-    public boolean approveUser(int userId) {
+    public boolean approveUser(int adminId, int targetUserId) {
         String sql = "UPDATE users SET status = 'APPROVED' WHERE id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
-            pstmt.setInt(1, userId);
-            return pstmt.executeUpdate() > 0;
-
+            pstmt.setInt(1, targetUserId);
+            if (pstmt.executeUpdate() > 0) {
+                activityLogDao.logAction(
+                        adminId,
+                        "USER_APPROVED",
+                        "Admin " + adminId + " approved account for User ID " + targetUserId
+                );
+                return true;
+            }
         } catch (SQLException e) {
             System.err.println("[DB ERROR] Failed to approve user: " + e.getMessage());
-            return false;
         }
+        return false;
     }
 
-    public boolean updateUserRoleAndStatus(int userId, String newRole, String newStatus) {
+    public boolean updateUserRoleAndStatus(int adminId, int targetUserId, String newRole, String newStatus) {
         String sql = "UPDATE users SET roles = ?, status = ? WHERE id = ?";
         try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             pstmt.setString(1, newRole.toUpperCase());
             pstmt.setString(2, newStatus.toUpperCase());
-            pstmt.setInt(3, userId);
-            return pstmt.executeUpdate() > 0;
-
+            pstmt.setInt(3, targetUserId);
+            if (pstmt.executeUpdate() > 0) {
+                activityLogDao.logAction(
+                        adminId,
+                        "USER_UPDATED",
+                        "Admin " + adminId + " changed User " + targetUserId + " to " + newRole.toUpperCase()
+                );
+                return true;
+            }
         } catch (SQLException e) {
             System.err.println("[DB ERROR] Failed to update user role and status: " + e.getMessage());
-            return false;
         }
+        return false;
     }
 }
