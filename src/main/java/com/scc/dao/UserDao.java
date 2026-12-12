@@ -1,50 +1,33 @@
 package com.scc.dao;
 
-import java.sql.*;
+import com.scc.model.User;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.util.ArrayList;
+import java.util.List;
 
 public class UserDao {
-    private static final String DB_URL = "jdbc:sqlite:PharmacyRecords.db";
-
-    public UserDao() {
-        createNewTable();
-    }
-
-    public void createNewTable() {
-        String sql = "CREATE TABLE IF NOT EXISTS users (\n"
-                + " id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
-                + " username TEXT NOT NULL UNIQUE,\n"
-                + " password TEXT NOT NULL,\n"
-                + " role TEXT NOT NULL\n"
-                + ");";
-
-        try (Connection conn = DriverManager.getConnection(DB_URL);
-             Statement stmt = conn.createStatement()) {
-            stmt.execute(sql);
-        } catch (SQLException e) {
-            System.out.println("Error creating table: " + e.getMessage());
-        }
-    }
 
     public boolean registerUser(String username, String password, String role) {
-        String sql = "INSERT INTO users(username, password, role) VALUES(?, ?, ?)";
-
-        try (Connection conn = DriverManager.getConnection(DB_URL);
+        String sql = "INSERT INTO users (username, password, roles, status) VALUES (?, ?, ?, 'PENDING')";
+        try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
             pstmt.setString(1, username);
             pstmt.setString(2, password);
-            pstmt.setString(3, role);
-            pstmt.executeUpdate();
-            return true;
+            pstmt.setString(3, role.toUpperCase());
+            return pstmt.executeUpdate() > 0;
+
         } catch (SQLException e) {
-            System.out.println("Registration error: " + e.getMessage());
             return false;
         }
     }
 
-    public String loginUser(String username, String password) {
-        String sql = "SELECT role FROM users WHERE username = ? AND password = ?";
-
-        try (Connection conn = DriverManager.getConnection(DB_URL);
+    public User authenticate(String username, String password) {
+        String sql = "SELECT id, username, password, roles, status FROM users WHERE username = ? AND password = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
              PreparedStatement pstmt = conn.prepareStatement(sql)) {
 
             pstmt.setString(1, username);
@@ -52,12 +35,54 @@ public class UserDao {
 
             try (ResultSet rs = pstmt.executeQuery()) {
                 if (rs.next()) {
-                    return rs.getString("role");
+                    return new User(
+                            rs.getInt("id"),
+                            rs.getString("username"),
+                            rs.getString("password"),
+                            rs.getString("roles"),
+                            rs.getString("status")
+                    );
                 }
             }
         } catch (SQLException e) {
-            System.out.println("Login error: " + e.getMessage());
+            System.err.println("[DB ERROR] Authentication error: " + e.getMessage());
         }
         return null;
+    }
+
+    public List<User> getPendingUsers() {
+        List<User> pendingUsers = new ArrayList<>();
+        String sql = "SELECT id, username, password, roles, status FROM users WHERE status = 'PENDING'";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql);
+             ResultSet rs = pstmt.executeQuery()) {
+
+            while (rs.next()) {
+                pendingUsers.add(new User(
+                        rs.getInt("id"),
+                        rs.getString("username"),
+                        rs.getString("password"),
+                        rs.getString("roles"),
+                        rs.getString("status")
+                ));
+            }
+        } catch (SQLException e) {
+            System.err.println("[DB ERROR] Failed to fetch pending users: " + e.getMessage());
+        }
+        return pendingUsers;
+    }
+
+    public boolean approveUser(int userId) {
+        String sql = "UPDATE users SET status = 'APPROVED' WHERE id = ?";
+        try (Connection conn = DatabaseConnection.getConnection();
+             PreparedStatement pstmt = conn.prepareStatement(sql)) {
+
+            pstmt.setInt(1, userId);
+            return pstmt.executeUpdate() > 0;
+
+        } catch (SQLException e) {
+            System.err.println("[DB ERROR] Failed to approve user: " + e.getMessage());
+            return false;
+        }
     }
 }
