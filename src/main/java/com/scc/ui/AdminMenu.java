@@ -24,21 +24,22 @@ public class AdminMenu {
             System.out.println("1. View All System Users");
             System.out.println("2. View Pending Registrations");
             System.out.println("3. Approve User Account");
-            System.out.println("4. Manage Medicine Inventory");
-            System.out.println("5. Logout");
-            System.out.print("Select an option: ");
+            System.out.println("4. Update User Role & Status");
+            System.out.println("5. Manage Medicine Inventory");
+            System.out.println("6. Logout");
 
-            String choice = scanner.nextLine().trim();
+            int choice = readIntInput("Select an option: ");
             switch (choice) {
-                case "1" -> viewAllSystemUsers();
-                case "2" -> viewPendingRegistrations();
-                case "3" -> approveUserAccount();
-                case "4" -> System.out.println("[Info] Medicine Inventory module ready.");
-                case "5" -> {
+                case 1 -> viewAllSystemUsers();
+                case 2 -> viewPendingRegistrations();
+                case 3 -> approveUserAccount();
+                case 4 -> updateUserAccount();
+                case 5 -> System.out.println("[Info] Medicine Inventory module ready.");
+                case 6 -> {
                     System.out.println("Logging out of Administrator session...");
                     return;
                 }
-                default -> System.out.println("Invalid option. Please choose 1-5.");
+                default -> System.out.println("Invalid option. Please choose 1-6.");
             }
         }
     }
@@ -65,23 +66,13 @@ public class AdminMenu {
         }
 
         printUserTable(pendingUsers);
-        System.out.print("Enter Target User ID to approve (or 0 to cancel): ");
-        String input = scanner.nextLine().trim();
-
-        int targetId;
-        try {
-            targetId = Integer.parseInt(input);
-        } catch (NumberFormatException e) {
-            System.out.println("Invalid input. Please enter a valid numeric User ID.");
-            return;
-        }
+        int targetId = readIntInput("Enter Target User ID to approve (or 0 to cancel): ");
 
         if (targetId == 0) {
             System.out.println("Approval action cancelled.");
             return;
         }
 
-        // Verify the ID exists in the pending list
         boolean isPendingUser = pendingUsers.stream()
                 .anyMatch(user -> user.id() == targetId);
 
@@ -94,6 +85,99 @@ public class AdminMenu {
             System.out.println("Success: User ID " + targetId + " has been APPROVED.");
         } else {
             System.out.println("Error: Could not update user status in the database.");
+        }
+    }
+
+    private void updateUserAccount() {
+        System.out.println("\n--- UPDATE USER ROLE & STATUS ---");
+        List<User> allUsers = userDao.getAllUsers();
+
+        if (allUsers.isEmpty()) {
+            System.out.println("No registered users found.");
+            return;
+        }
+
+        printUserTable(allUsers);
+
+        int targetUserId = readIntInput("Enter Target User ID to update (or 0 to cancel): ");
+        if (targetUserId == 0) {
+            System.out.println("Update cancelled.");
+            return;
+        }
+
+        // Self-Edit Restriction
+        if (targetUserId == currentUser.id()) {
+            System.out.println("WARNING: Modifying the currently active admin account is restricted.");
+            return;
+        }
+
+        boolean userExists = allUsers.stream().anyMatch(u -> u.id() == targetUserId);
+        if (!userExists) {
+            System.out.println("Error: User ID " + targetUserId + " does not exist.");
+            return;
+        }
+
+        String newRole = readValidRole();
+        if (newRole == null) {
+            System.out.println("Update cancelled.");
+            return;
+        }
+
+        String newStatus = readValidStatus();
+        if (newStatus == null) {
+            System.out.println("Update cancelled.");
+            return;
+        }
+
+        if (userDao.updateUserRoleAndStatus(targetUserId, newRole, newStatus)) {
+            System.out.println("Success: User ID " + targetUserId + " updated to Role = "
+                    + newRole + ", Status = " + newStatus + ".");
+        } else {
+            System.out.println("Error: Failed to update user in the database.");
+        }
+    }
+
+    // --- Input Validation Wrappers ---
+
+    private int readIntInput(String prompt) {
+        while (true) {
+            System.out.print(prompt);
+            String input = scanner.nextLine().trim();
+            try {
+                return Integer.parseInt(input);
+            } catch (NumberFormatException e) {
+                System.out.println("Invalid input: '" + input + "' is not a valid number. Please try again.");
+            }
+        }
+    }
+
+    private String readValidRole() {
+        while (true) {
+            System.out.print("Enter new Role (ADMINISTRATOR / PHARMACIST, or 0 to cancel): ");
+            String input = scanner.nextLine().trim().toUpperCase();
+
+            if ("0".equals(input)) {
+                return null;
+            }
+            if ("ADMINISTRATOR".equals(input) || "PHARMACIST".equals(input)) {
+                return input;
+            }
+            System.out.println("Invalid role: '" + input + "'. Allowed roles: ADMINISTRATOR, PHARMACIST.");
+        }
+    }
+
+    private String readValidStatus() {
+        while (true) {
+            System.out.print("Enter new Status (APPROVED / PENDING, or 0 to cancel): ");
+            String input = scanner.nextLine().trim().toUpperCase();
+
+            if ("0".equals(input)) {
+                return null;
+            }
+            if ("APPROVED".equals(input) || "PENDING".equals(input)) {
+                return input;
+            }
+            System.out.println("Invalid status: '" + input + "'. Allowed statuses: APPROVED, PENDING.");
         }
     }
 
